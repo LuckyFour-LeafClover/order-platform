@@ -1,0 +1,262 @@
+openapi: 3.1.0
+info:
+  title: 首页轮播画廊 API
+  version: 1.0.0
+  description: 首页图片轮播画廊，提供轮播图列表，用于自动切换、上一张/下一张
+servers:
+  - url: http://localhost:8089/api/hualang
+    description: 本地开发后端地址
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    # 统一返回格式
+    Result:
+      type: object
+      properties:
+        code:
+          type: number
+          description: 业务码，200=成功，400=参数错误，401=未授权，404=资源不存在，500=服务异常
+        msg:
+          type: string
+          description: 放回结果提示信息
+        data:
+          description: 返回业务数据，成功时携带，失败可为 null
+    # 单张轮播图模型
+    CarouselImage:
+      type: object
+      required:
+        - id
+        - url
+        - sort
+      properties:
+        id:
+          type: number
+          description: 图片唯一 ID
+        url:
+          type: string
+          description: 图片在线地址
+        title:
+          type: string
+          description: 图片标题（可选，展示在图片上）
+          nullable: true
+        link:
+          type: string
+          description: 点击图片跳转链接，可以为空
+          nullable: true
+        sort:
+          type: number
+          description: 排序值，决定轮播顺序，从小到大播放
+    # 轮播图列表包装
+    CarouselListResult:
+      type: object
+      properties:
+        list:
+          type: array
+          items:
+            $ref: '#/components/schemas/CarouselImage'
+
+paths:
+  /gallery/carousel:
+    get:
+      summary: 获取首页轮播图片列表
+      tags: [HomeGallery]
+      description: 首页加载时调用，拿到全部轮播图片，前端实现自动轮播、上一张下一张切换，游客可访问，不需要 token
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: number
+            default: 0
+          description: 限制返回多少张，不传或传0返回全部，按sort升序
+      responses:
+        '200':
+          description: 获取轮播图成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Result'
+                  - properties:
+                      data:
+                        $ref: '#/components/schemas/CarouselListResult'
+              example:
+                code: 200
+                msg: success
+                data:
+                  list:
+                    - id: 1
+                      url: "https://xxx/img1.jpg"
+                      title: "风景一"
+                      link: "null"
+                      sort: 1
+                    - id: 2
+                      url: "https://xxx/img2.jpg"
+                      title: "风景二"
+                      link: "null"
+                      sort: 2
+                    - id: 3
+                      url: "https://xxx/img3.jpg"
+                      title: "风景三"
+                      link: "null"
+                      sort: 3
+        '500':
+          description: 服务器异常
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+              example:
+                code: 500
+                msg: 服务器内部错误
+                data: null
+
+  /gallery/carousel/upload:
+    post:
+      summary: 上传新增轮播图（管理员）
+      tags: [HomeGallery]
+      security:
+        - bearerAuth: []=
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, sort]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: 需要上传的图片
+                title:
+                  type: string
+                  description: 图片标题（可选）
+                  nullable: true
+                link:
+                  type: string
+                  description: 跳转链接（可选）
+                  nullable: true
+                sort:
+                  type: number
+                  description: 排序值
+      responses:
+        '200':
+          description: 上传成功，返回新增轮播图信息
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Result'
+                  - properties:
+                      data:
+                        $ref: '#/components/schemas/CarouselImage'
+              example:
+                code: 200
+                msg: 上传成功
+                data:
+                  id: 4
+                  url: "https://xxx/img4.jpg"
+                  title: "风景四"
+                  link: ""
+                  sort: 4
+        '400':
+          description: 参数错误/文件格式不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+              example:
+                code: 400
+                msg: 图片格式仅支持 jpg/png/webp
+                data: null
+        '401':
+          description: 未携带token或token失效，无管理员权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+              example:
+                code: 401
+                msg: 身份认证失败
+                data: null
+
+  /gallery/carousel/{id}:
+    put:
+      summary: 修改轮播图信息（管理员）
+      tags: [HomeGallery]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+          description: 轮播图ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  nullable: true
+                link:
+                  type: string
+                  nullable: true
+                sort:
+                  type: number
+      responses:
+        '200':
+          description: 修改成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Result'
+                  - properties:
+                      data:
+                        $ref: '#/components/schemas/CarouselImage'
+        '404':
+          description: 轮播图不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+
+    delete:
+      summary: 删除指定轮播图（管理员）
+      tags: [HomeGallery]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+          description: 轮播图ID
+      responses:
+        '200':
+          description: 删除成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+              example:
+                code: 200
+                msg: 删除成功
+                data: null
+        '404':
+          description: 轮播图不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
