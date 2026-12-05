@@ -1,0 +1,201 @@
+openapi: 3.0.3
+info:
+  title: 实验室成员接口
+  description: 实验室成员介绍，支持按组别、年级筛选，返回头像、姓名、年级、组别信息
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080
+    description: 本地开发
+  - url: https://api/number
+    description: 线上环境
+tags:
+  - name: 实验室成员
+    description: 成员列表、筛选选项、成员详情
+
+paths:
+  /api/lab-member/list:
+    get:
+      tags: [实验室成员]
+      summary: 获取成员列表（支持筛选+分页）
+      description: group、grade 为且条件，不传则不筛选；默认分页 pageNum=1,pageSize=20
+      parameters:
+        - name: group
+          in: query
+          required: false
+          schema:
+            type: string
+          description: 组别名称，例：软件组、ROS组
+        - name: grade
+          in: query
+          required: false
+          schema:
+            type: string
+          description: 年级，例：2024、2025
+        - name: pageNum
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageMemberResp'
+              example:
+                code: 200
+                msg: 查询成功
+                data:
+                  total: 12
+                  list:
+                    - id: 1
+                      name: 张三
+                      grade: "2025"
+                      group: "软件组"
+                      avatarUrl: "https://xxx/avatar/zhangsan.jpg"
+                      intro: "主攻后端SpringBoot"
+                      role: "组长"
+                    - id: 2
+                      name: 李四
+                      grade: "2026"
+                      group: "ROS组"
+                      avatarUrl: "https://xxx/avatar/lisi.jpg"
+                      intro: "机器人感知开发"
+                      role: "成员"
+        '500':
+          description: 服务器异常
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BaseResp'
+
+  /api/lab-member/filter-options:
+    get:
+      tags: [实验室成员]
+      summary: 获取筛选下拉选项（组别、年级）
+      description: 给前端下拉框使用，不用自己遍历列表提取
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FilterOptionResp'
+              example:
+                code: 200
+                msg: 查询成功
+                data:
+                  groupList: ["软件组","硬件组","ROS组"]
+                  gradeList: ["2024","2025","2026"]
+
+  /api/lab-member/{id}:
+    get:
+      tags: [实验室成员]
+      summary: 获取单个成员详情
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberResp'
+        '404':
+          description: 成员不存在
+        '500':
+          description: 服务器异常
+
+components:
+  schemas:
+    BaseResp:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          nullable: true
+          type: object
+
+    Member:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 成员ID
+        name:
+          type: string
+          description: 姓名
+        grade:
+          type: string
+          description: 年级
+        group:
+          type: string
+          description: 所属组别
+        avatarUrl:
+          type: string
+          description: 头像完整URL
+        intro:
+          type: string
+          description: 个人简介
+        role:
+          type: string
+          description: 角色：组长/成员
+
+    PageMemberResp:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/BaseResp'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                total:
+                  type: integer
+                  description: 总条数
+                list:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/Member'
+
+    FilterOptionResp:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/BaseResp'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                groupList:
+                  type: array
+                  items:
+                    type: string
+                gradeList:
+                  type: array
+                  items:
+                    type: string
+
+    MemberResp:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/BaseResp'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/Member'
